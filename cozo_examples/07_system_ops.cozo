@@ -1,0 +1,46 @@
+# System operations examples
+
+# List all stored relations
+::relations
+
+# List columns of a specific relation
+::columns user
+
+# Show running queries
+::running
+
+# Kill a running query by ID
+::kill 42
+
+# Compact the database
+::compact
+
+# Rename a relation
+::rename old_table -> new_table
+
+# Remove relations
+::remove temp_table, cache_table
+
+# Set access level
+::access_level protected important_data, critical_config
+
+# Explain a query plan
+::explain {
+    ?[name, dept, salary] := *employee{name, dept, salary}
+    :sort -salary
+    :limit 10
+}
+
+# Set triggers for automatic index maintenance
+::set_triggers employee
+on put {
+    ?[name, dept] := _new[name, dept, _salary]
+    :put employee_by_dept{ dept, name }
+}
+on rm {
+    ?[name, dept] := _old[name, dept]
+    :rm employee_by_dept{ dept, name }
+}
+
+# Show triggers
+::show_triggers employee

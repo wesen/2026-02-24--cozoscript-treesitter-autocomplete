@@ -1,0 +1,32 @@
+# Aggregation examples
+
+# Count employees per department
+?[department, count(employee)] := *personnel{department, employee}
+:sort -count(employee)
+
+# Multiple aggregations
+?[dept, count(emp), sum(salary), mean(salary)] :=
+    *staff{dept, emp, salary}
+:sort dept
+
+# Collect all values into a list
+?[category, collect(product_name)] :=
+    *product{category, product_name}
+:sort category
+
+# Count unique values
+?[status, count_unique(user_id)] :=
+    *login_event{user_id, status}
+
+# Statistical aggregations
+?[metric, mean(value), variance(value), std_dev(value)] :=
+    *measurement{metric, value}
+
+# Group count - count occurrences
+?[tag, group_count(sentiment)] :=
+    *review{tag, sentiment}
+
+# Latest by timestamp
+?[user_id, latest_by(status_ts)] :=
+    *user_status{user_id, status, ts},
+    status_ts = [status, ts]

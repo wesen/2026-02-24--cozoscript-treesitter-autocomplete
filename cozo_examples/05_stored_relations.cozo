@@ -1,0 +1,75 @@
+# Stored relations and transactions
+
+# Create a relation with typed columns
+{
+    ?[id, name, email, age, active] <- [
+        [1, "Alice", "alice@example.com", 30, true],
+        [2, "Bob", "bob@example.com", 25, true],
+        [3, "Carol", "carol@example.com", 35, false],
+        [4, "Dave", "dave@example.com", 28, true]
+    ]
+    :create user {
+        id: Int
+        =>
+        name: String,
+        email: String,
+        age: Int,
+        active: Bool default false
+    }
+}
+
+# Create a relation with nullable columns
+{
+    ?[user_id, product_id, quantity, discount] <- [
+        [1, 101, 2, null],
+        [1, 102, 1, 0.1],
+        [2, 101, 3, null],
+        [3, 103, 1, 0.2]
+    ]
+    :create order_item {
+        user_id: Int, product_id: Int
+        =>
+        quantity: Int,
+        discount: Float?
+    }
+}
+
+# Insert/upsert rows
+{
+    ?[id, name, score] <- [[5, "Eve", 95.5], [6, "Frank", 87.3]]
+    :put student {id => name, score}
+}
+
+# Remove rows
+{
+    ?[id] <- [[3]]
+    :rm user {id}
+}
+
+# Ensure rows exist (for constraints)
+{
+    ?[id, name] <- [[1, "Alice"]]
+    :ensure user {id => name}
+}
+
+# Atomic transaction: transfer points
+{
+    ?[from_id, to_id, amount] <- [[1, 2, 100]]
+    :put transfer_log {from_id, to_id => amount}
+}
+
+# Replace all rows in a relation
+{
+    ?[key, value] <- [["config_a", "value1"], ["config_b", "value2"]]
+    :replace config {key => value}
+}
+
+# Yield and chain queries
+{
+    ?[id, name] := *user{id, name, active: true}
+    :sort name
+    :yield active_users
+}
+{
+    ?[id, name] := active_users[id, name]
+}

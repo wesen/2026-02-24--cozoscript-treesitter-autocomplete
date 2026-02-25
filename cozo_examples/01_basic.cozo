@@ -1,0 +1,19 @@
+# Basic CozoScript examples
+
+# Hello world
+?[] <- [["Hello", "World", "from CozoScript!"]]
+
+# Simple query on stored relation
+?[name, age] := *person{name, age}, age > 18
+:limit 10
+
+# Constant rule with multiple rows
+cities[name, country, population] <- [
+    ["Tokyo", "Japan", 13960000],
+    ["Delhi", "India", 32940000],
+    ["Shanghai", "China", 24870000],
+    ["São Paulo", "Brazil", 22430000],
+    ["Mexico City", "Mexico", 21580000]
+]
+
+?[name, country] := cities[name, country, pop], pop > 25000000

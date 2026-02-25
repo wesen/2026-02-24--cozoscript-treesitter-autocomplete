@@ -1,0 +1,60 @@
+# Graph algorithm examples using fixed rules
+
+# PageRank
+?[node, rank] <~ PageRank(
+    *web_edges[],
+    theta: 0.85,
+    epsilon: 0.0001,
+    iterations: 20,
+    undirected: false
+)
+:sort -rank
+:limit 10
+
+# Breadth-first search
+?[node, depth] <~ BFS(
+    *graph_edges[],
+    starting: [["start_node"]],
+    max_depth: 5
+)
+:sort depth
+
+# Depth-first search
+?[node, path] <~ DFS(
+    *graph_edges[from, to],
+    starting: [["root"]],
+    max_depth: 10
+)
+
+# Shortest path (Dijkstra)
+?[from, to, cost, path] <~ ShortestPathDijkstra(
+    *road_network[from, to, distance],
+    starting: [["city_a"]],
+    goals: [["city_b"]]
+)
+
+# Connected components
+?[component_id, node] <~ ConnectedComponents(*social_graph[])
+:sort component_id
+
+# Degree centrality
+?[node, total_degree, out_degree, in_degree] <~ DegreeCentrality(
+    *citation_network[]
+)
+:sort -total_degree
+:limit 20
+
+# Community detection (Louvain)
+?[community, node] <~ CommunityDetectionLouvain(
+    *friendship_edges[],
+    undirected: true,
+    max_iter: 100
+)
+:sort community
+
+# Clustering coefficients
+?[node, coefficient] <~ ClusteringCoefficients(
+    *social_edges[],
+    undirected: true
+)
+:sort -coefficient

@@ -1,0 +1,62 @@
+# Functions and expressions examples
+
+# Math functions
+?[x, result] := *numbers{x},
+    result = floor(sqrt(abs(x))) + ceil(log2(x + 1))
+
+# String functions
+?[name, normalized] := *person{name},
+    normalized = trim(lowercase(name)),
+    str_includes(name, "Smith")
+
+# String operations with regex
+?[text, matches, replaced] := *document{text},
+    matches = regex_extract(text, "[A-Z][a-z]+"),
+    replaced = regex_replace_all(text, "\\d+", "NUM")
+
+# List operations
+?[id, tags, first_tag, tag_count, sorted_tags] :=
+    *article{id, tags},
+    is_list(tags),
+    first_tag = first(tags),
+    tag_count = length(tags),
+    sorted_tags = sorted(tags)
+
+# Type checking and coercion
+?[id, value, type_info] := *mixed_data{id, value},
+    type_info = if(is_null(value), "null",
+                if(is_int(value), "integer",
+                if(is_float(value), "float",
+                if(is_string(value), "string",
+                if(is_list(value), "list", "other")))))
+
+# Null handling with coalesce operator
+?[id, name, display_name] := *user{id, name, nickname},
+    display_name = nickname ~ name  # use nickname if not null, else name
+
+# Timestamp functions
+?[id, created_at, formatted, age_days] := *event{id, created_ts},
+    created_at = format_timestamp(created_ts, "UTC"),
+    age_days = floor((now() - created_ts) / 86400)
+
+# Random functions (for sampling)
+?[id, sample] := *population{id},
+    rand_bernoulli(0.1)  # 10% sample
+
+# UUID generation
+?[new_id, name] := *pending_user{name},
+    new_id = rand_uuid_v4()
+
+# Complex expression with try
+?[id, safe_ratio] := *metrics{id, numerator, denominator},
+    safe_ratio = try(numerator / denominator, 0.0)
+
+# Conditional with cond
+?[score, grade] := *student{score},
+    grade = cond(
+        score >= 90, "A",
+        score >= 80, "B",
+        score >= 70, "C",
+        score >= 60, "D",
+        true, "F"
+    )

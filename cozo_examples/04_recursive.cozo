@@ -1,0 +1,40 @@
+# Recursive query examples
+
+# Transitive closure - find all reachable nodes
+reachable[from, to] := *edge{from, to}
+reachable[from, to] := reachable[from, mid], *edge{from: mid, to}
+?[from, to] := reachable['start', to]
+
+# Shortest path via recursion with semi-lattice aggregation
+shortest_dist[dest, min(dist)] :=
+    *route{source: 'A', destination: dest, distance: dist}
+shortest_dist[dest, min(dist)] :=
+    shortest_dist[mid, prev_dist],
+    *route{source: mid, destination: dest, distance: d},
+    dist = prev_dist + d
+?[dest, dist] := shortest_dist[dest, dist]
+:sort dist
+
+# Hierarchical organization chart
+ancestor[emp, mgr] := *reports_to{employee: emp, manager: mgr}
+ancestor[emp, top] := ancestor[emp, mid], *reports_to{employee: mid, manager: top}
+?[emp, top_mgr] := ancestor[emp, top_mgr]
+
+# Fibonacci sequence (first 10 terms)
+fib[n, min(val)] := n = 0, val = 0
+fib[n, min(val)] := n = 1, val = 1
+fib[n, min(val)] := fib[n1, v1], fib[n2, v2],
+    n1 = n - 1, n2 = n - 2, n <= 10,
+    val = v1 + v2
+?[n, val] := fib[n, val]
+:sort n
+
+# Friends of friends (n-hop)
+friends_n[who, min(layer)] := *friends{fr: 'Alice', to: who}, layer = 1
+friends_n[who, min(layer)] :=
+    friends_n[fr, last_layer],
+    *friends{fr, to: who},
+    layer = last_layer + 1,
+    layer <= 3
+?[who, layer] := friends_n[who, layer]
+:sort layer, who

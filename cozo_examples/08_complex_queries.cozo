@@ -1,0 +1,79 @@
+# Complex real-world query examples
+
+# Social network analysis: mutual friends
+mutual_friends[a, b, count(friend)] :=
+    *friendship{person: a, friend},
+    *friendship{person: b, friend},
+    a != b
+?[a, b, mutual_count] := mutual_friends[a, b, mutual_count]
+:sort -mutual_count
+:limit 20
+
+# E-commerce: top products by revenue
+product_revenue[product_id, sum(revenue)] :=
+    *order_item{product_id, quantity, unit_price},
+    revenue = quantity * unit_price
+?[product_id, name, total_revenue] :=
+    product_revenue[product_id, total_revenue],
+    *prod{id: product_id, name}
+:sort -total_revenue
+:limit 10
+
+# Knowledge graph: Bacon number (multi-hop)
+knows[a, b] := *person_knows{from: a, to: b}
+knows[a, b] := *person_knows{from: b, to: a}
+
+path_to_kevin[person, min(hops)] :=
+    knows[person, 'Kevin Bacon'], hops = 1
+path_to_kevin[person, min(hops)] :=
+    path_to_kevin[intermediate, prev_hops],
+    knows[intermediate, person],
+    hops = prev_hops + 1,
+    hops <= 6
+
+?[person, bacon_number] := path_to_kevin[person, bacon_number]
+:sort bacon_number
+
+# Recommendation system: collaborative filtering
+user_item[user, item] := *purchase{user_id: user, product_id: item}
+
+similar_users[u1, u2, count(item)] :=
+    user_item[u1, item], user_item[u2, item], u1 != u2
+
+?[target_user, recommended_item, count(similar_user)] :=
+    similar_users[target_user, similar_user, _],
+    user_item[similar_user, recommended_item],
+    not user_item[target_user, recommended_item]
+:sort -count(similar_user)
+:limit 5
+
+# Fraud detection: unusual transaction patterns
+avg_spend[user_id, mean(amount)] := *transaction{user_id, amount}
+
+?[user_id, tx_id, amount, avg, deviation] :=
+    *transaction{user_id, tx_id, amount},
+    avg_spend[user_id, avg],
+    deviation = abs(amount - avg) / avg,
+    deviation > 3.0
+:sort -deviation
+
+# Multi-hop supply chain analysis
+supplier_chain[prod, supp, min(hops)] :=
+    *direct_supply{prod, supp}, hops = 1
+supplier_chain[prod, top_supplier, min(hops)] :=
+    supplier_chain[prod, intermediate, prev_hops],
+    *direct_supply{prod: intermediate, supp: top_supplier},
+    hops = prev_hops + 1,
+    hops <= 5
+
+?[prod, supp, depth] := supplier_chain[prod, supp, depth]
+:sort prod, depth
+
+# User session analysis
+session_stats[user_id, session_id, min(ts), max(ts), count(event_id)] :=
+    *user_event{user_id, session_id, event_id, ts}
+
+?[user_id, session_id, start_ts, end_ts, event_count, duration_sec] :=
+    session_stats[user_id, session_id, start_ts, end_ts, event_count],
+    duration_sec = end_ts - start_ts
+:sort user_id, start_ts

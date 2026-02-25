@@ -1,0 +1,22 @@
+{
+  "name": "tree-sitter-cozoscript",
+  "version": "1.0.0",
+  "description": "Tree-sitter grammar for CozoScript",
+  "main": "bindings/node",
+  "scripts": {
+    "build": "tree-sitter generate && tree-sitter build"
+  },
+  "dependencies": {
+    "nan": "^2.17.0",
+    "tree-sitter-cli": "^0.20.8"
+  },
+  "tree-sitter": [
+    {
+      "scope": "source.cozoscript",
+      "file-types": [
+        "cozo",
+        "cozoscript"
+      ]
+    }
+  ]
+}
