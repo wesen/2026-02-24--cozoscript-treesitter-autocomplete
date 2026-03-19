@@ -61,9 +61,9 @@ FixedRule { RuleHead FixedArrow FixedRuleBody }
 ConstRule { RuleHead ConstArrow ListLiteral }
 
 // ── Rule Head ───────────────────────────────────────
-RuleHead { ruleName "[" ruleHeadArgs? "]" }
+RuleHead { RuleName "[" ruleHeadArgs? "]" }
 
-ruleName { EntryMarker | Identifier }
+RuleName { EntryMarker | Identifier }
 EntryMarker { "?" }
 
 ruleHeadArgs { ruleHeadVar ("," ruleHeadVar)* }

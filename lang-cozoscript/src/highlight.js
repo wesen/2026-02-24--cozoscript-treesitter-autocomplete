@@ -28,10 +28,13 @@ export const cozoHighlighting = styleTags({
 
   // Rule structure
   EntryMarker: t.special(t.variableName),
-  "RuleHead/Identifier": t.definition(t.variableName),
-  "RuleApplication/Identifier": t.variableName,
+  "RuleName/Identifier": t.definition(t.variableName),
   "StoredRelationApplication/Identifier": t.special(t.variableName),
-  AggregationOp: t.standard(t.function(t.variableName)),
+  // Aggregation operators (extended keywords inside AggregationOp)
+  "min max union intersection choice min_cost shortest": t.standard(t.function(t.variableName)),
+  "bit_and bit_or count count_unique collect unique": t.standard(t.function(t.variableName)),
+  "group_count bit_xor latest_by smallest_by choice_rand": t.standard(t.function(t.variableName)),
+  "mean sum product variance std_dev": t.standard(t.function(t.variableName)),
   AlgorithmName: t.standard(t.className),
   "FunctionName/Identifier": t.function(t.variableName),
   Wildcard: t.special(t.variableName),
