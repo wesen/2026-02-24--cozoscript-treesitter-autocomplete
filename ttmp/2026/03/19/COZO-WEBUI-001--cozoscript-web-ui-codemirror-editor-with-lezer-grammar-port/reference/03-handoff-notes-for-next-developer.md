@@ -80,46 +80,39 @@ Full testing guide: `ttmp/.../reference/02-lezer-grammar-testing-and-debugging-g
 ## What's Done (Working)
 
 - **Grammar**: Complete Lezer grammar for CozoScript. Parses all 88 test cases with zero errors. Covers all rule types (inline `:=`, constant `<-`, fixed `<~`), system ops (`::relations`, `::columns`, etc.), query options (`:limit`, `:sort`, `:create`, etc.), expressions with full operator precedence, 98+ functions, 23 aggregation operators, 21 graph algorithms, braced queries, negation, disjunction, named bindings.
-- **Syntax highlighting**: Most constructs are colored via `styleTags` + Catppuccin Mocha theme. Working: keywords, operators, strings, numbers, booleans, null, comments, entry marker (`?`), rule names in head, stored relation names after `*`, function names, query option tokens (`:limit`, `:sort`), system op tokens (`::`, `relations`), column types, brackets.
+- **Syntax highlighting**: Most constructs are colored via `styleTags` + Catppuccin Mocha theme. Working: keywords, operators, strings, numbers, booleans, null, comments, entry marker (`?`), rule names in head, aggregation operators in rule heads (`count`, `sum`, etc.), stored relation names after `*`, function names, query option tokens (`:limit`, `:sort`), system op tokens (`::`, `relations`), column types, brackets.
 - **Autocomplete**: Context-aware completions. Detects 7 context types (system_op, query_option, algorithm, rule_head, function_arg, relation_spec, general). All completion lists from the Python TUI are ported with metadata descriptions.
 - **Web UI**: Three-panel layout (editor, output, example sidebar). 15 built-in examples. "Run" executes via CozoDB WASM. "Parse Only" does syntax check. "Parse Tree" shows the Lezer tree for debugging. Keyboard shortcuts: Ctrl+Enter (run), Tab (autocomplete), Ctrl+/ (comment).
 - **CozoDB WASM**: Fully client-side database. Queries execute in the browser with results shown as formatted tables.
 
 ## What's Broken / Incomplete
 
-### 1. Aggregation operators not highlighted (HIGH PRIORITY)
-
-**The problem**: `count`, `sum`, `min`, `max`, etc. in rule heads like `?[dept, count(emp)]` appear in the default text color instead of yellow (aggregation).
-
-**Root cause**: These keywords are created by `@extend` (`ckw<"count">`) in the grammar. The `@extend` mechanism creates leaf nodes named literally `count`, `sum`, etc. inside the `AggregationOp` parent. The `styleTags` entry for these names IS present in `highlight.js`, and `inspect-node.mjs` confirms the `count` node has a non-empty `props` entry — so the tag IS assigned. However, `highlightTree` + `classHighlighter` only produces `tok-variableName` instead of the expected yellow aggregation class.
-
-**Diagnosis so far**: The tag `t.standard(t.function(t.variableName))` is assigned to the `count` node (confirmed via `inspect-node.mjs` showing non-empty props). But `classHighlighter` maps it to just `tok-variableName`. This suggests either:
-- The triple-nested tag composition (`standard(function(variableName))`) isn't being resolved by `classHighlighter` the way we expect
-- Or the `Identifier` base tag from `@extend` is overriding the specialized tag
-
-**Reproduce**: Run `node test/check-highlighting.mjs '?[dept, count(emp)] := *staff{dept, emp}'` — `count` shows `tok-variableName` instead of the expected aggregation color.
-
-**What to try next**:
-- Test with a simpler tag like `t.keyword` or `t.className` instead of the triple-nested `t.standard(t.function(t.variableName))` — determine if the issue is the tag composition or the node matching
-- Check whether `@extend` nodes inherit the base `Identifier` tag and if that overrides the specialized tag — look at the Lezer source for `@extend` tag precedence
-- Alternative grammar approach: remove `AggregationOp` as a wrapper rule entirely, and give `AggregationExpr` direct children using `@specialize` instead of `@extend` — this means `count`, `min` etc. can't be used as plain identifiers, but they never should be in those positions anyway
-- Look at how other Lezer grammars handle contextual keyword highlighting (e.g., `lang-javascript` for `async`, `yield`)
-
-**Files to modify**: `lang-cozoscript/src/highlight.js` (styleTags), possibly `lang-cozoscript/src/cozoscript.grammar` (AggregationOp rule)
-
-### 2. `*` not highlighted in stored relation access
+### 1. `*` not highlighted in stored relation access
 
 The `*` prefix in `*person{name, age}` gets no highlighting. It's a literal `"*"` token that's also used for multiplication. Could add a dedicated `StarPrefix` token or use `"StoredRelationApplication/..."` but that would color everything inside.
 
-### 3. Raw strings not supported
+### Aggregation highlighting status
+
+`count`, `sum`, `min`, `max`, etc. in rule heads are working in the current source and build. The earlier "broken" diagnosis came from two separate issues:
+
+- `check-highlighting.mjs` uses `highlightTree()` + `classHighlighter`, which collapses `t.standard(t.function(t.variableName))` to the generic `tok-variableName` class. That output is useful for coverage, but it is not a faithful representation of the final editor styling for modified tags.
+- `cozo-webui` imports `lang-cozoscript` through `dist/index.js` via the `file:../lang-cozoscript` dependency. If `src/highlight.js` changes but `lang-cozoscript` is not rebuilt, the browser will still run stale highlighting logic.
+
+Verified working path:
+
+- `lang-cozoscript/src/highlight.js` tags aggregation leaves by their literal names (`count`, `sum`, etc.)
+- `lang-cozoscript/src/theme.js` maps `t.standard(t.function(t.variableName))` to yellow
+- after `npm run build` in `lang-cozoscript` and clearing `cozo-webui/node_modules/.vite`, the browser shows rule-head `count`/`sum` in yellow
+
+### 2. Raw strings not supported
 
 CozoScript has raw strings: `_+"content"_+`. The grammar currently doesn't parse these. Would need an external tokenizer (a JavaScript function that the parser calls for custom tokenization). See the design doc section 6.8 for the approach.
 
-### 4. No query history
+### 3. No query history
 
 The editor doesn't persist queries across page loads. Could use `localStorage`.
 
-### 5. No resizable panels
+### 4. No resizable panels
 
 The editor/output/sidebar panels are fixed-size. Could add drag handles.
 
@@ -171,7 +164,7 @@ When something isn't highlighted, one of these three layers is broken. Use `chec
 4. **Vite caches deps**: Always `rm -rf node_modules/.vite` after rebuilding `lang-cozoscript`.
 5. **`cursor.firstChild()` mutates**: Never call it twice. Store the result.
 6. **@extend keywords**: `ckw<"count">` creates a node named `count` (not `AggregationOp`). Target it by its literal name.
-7. **Tag composition**: `t.standard(t.function(t.variableName))` may not work as expected with `classHighlighter` — this is an open investigation.
+7. **`classHighlighter` is lossy for modified tags**: `t.standard(t.function(t.variableName))` is styled correctly by CodeMirror's `HighlightStyle`, but `classHighlighter` reduces it to a generic `tok-variableName` class. Use it for coverage and missing-token detection, not as the final arbiter of browser styling.
 
 ## Documentation
 
@@ -184,9 +177,8 @@ When something isn't highlighted, one of these three layers is broken. Use `chec
 
 ## Suggested Next Steps (Priority Order)
 
-1. **Fix aggregation highlighting** — the #1 visual bug. See section above for diagnosis and approaches.
-2. **Add `*` highlighting in stored relations** — small styleTags change.
-3. **Add raw string support** — external tokenizer, moderate effort.
-4. **Add query history** — `localStorage`, small effort.
-5. **Resizable panels** — CSS/JS, moderate effort.
-6. **Stored relation browser** — run `::relations` via WASM, show in sidebar.
+1. **Add `*` highlighting in stored relations** — the current top syntax-highlighting gap.
+2. **Add raw string support** — external tokenizer, moderate effort.
+3. **Add query history** — `localStorage`, small effort.
+4. **Resizable panels** — CSS/JS, moderate effort.
+5. **Stored relation browser** — run `::relations` via WASM, show in sidebar.

@@ -159,7 +159,7 @@ BareQuery [0-154]
 
 ### check-highlighting.mjs — Highlighting Coverage
 
-The most important debugging tool. Shows what CSS class each token receives from the `styleTags` + `classHighlighter` pipeline. Also reports tokens that receive NO highlighting.
+The most important coverage tool. It shows what CSS class each token receives from the `styleTags` + `classHighlighter` pipeline, and reports tokens that receive NO highlighting.
 
 ```bash
 # Default examples covering all construct types
@@ -195,6 +195,8 @@ NOT highlighted (missing styleTags):
 ```
 
 **The "NOT highlighted" section is the key output.** It tells you exactly which tokens are missing from your `styleTags` configuration, along with their node type name so you know what to add.
+
+**Important limitation**: `classHighlighter` is not a full representation of CodeMirror's final `HighlightStyle`. For modified tags like `t.standard(t.function(t.variableName))`, it may collapse the output to a more generic class such as `tok-variableName`. If coverage looks right but the browser color still seems wrong, verify the real editor class with `highlightingFor(...)` or inspect the DOM in the browser.
 
 ### inspect-node.mjs — Node Property Inspector
 
@@ -481,7 +483,7 @@ highlightTree(tree, classHighlighter, (from, to, cls) => {
 
 6. **Token `@precedence`** in `@tokens {}` resolves tokenizer ambiguities. Longer matches should come first. Multi-char operators before single-char. This is completely separate from the expression-level `@precedence` for operator binding.
 
-7. **`highlightTree()` + `classHighlighter`** is the ground truth. If it says a token gets `tok-keyword`, then the grammar and `styleTags` are correct. If the browser doesn't show it, the problem is Vite cache or theme CSS.
+7. **`highlightTree()` + `classHighlighter`** is a coverage tool, not the final ground truth for modified tags. It is excellent for finding missing `styleTags`, but it may collapse `standard(...)`, `function(...)`, or similar tag compositions to a more generic `tok-*` class. If a token has the right tag but the wrong browser color, check the built package, clear Vite's cache, and inspect the actual editor classes.
 
 ## Related
 

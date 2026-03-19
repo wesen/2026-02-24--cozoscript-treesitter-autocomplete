@@ -1,91 +1,103 @@
-# CozoScript Tree-sitter Grammar + TUI
+# CozoScript Language Package and Web UI
 
-A complete tree-sitter grammar for CozoScript (the query language of CozoDB), paired with a terminal-based editor featuring syntax highlighting and context-aware tab-complete autocomplete.
+This repo contains a CodeMirror 6 language package for CozoScript and a browser-based editor powered by CozoDB WASM. The older tree-sitter grammar and Python TUI are still in the repo as reference implementations, but the active development path is the Lezer grammar plus the web UI.
 
-## Project Structure
+## Packages
 
-```
-tree-sitter-cozoscript/
-  grammar.js          # Tree-sitter grammar definition
-  src/parser.c        # Generated C parser (31,000+ lines)
-  src/grammar.json    # Grammar JSON for tree-sitter
-  cozoscript.so       # Compiled shared library
-  package.json        # Node.js package config
-
-cozo_tui/
-  cozo_tui.py         # Full TUI application (Python + prompt_toolkit)
-
-cozo_examples/
-  01_basic.cozo              # Basic inline rules and stored relation queries
-  02_aggregations.cozo       # Aggregation operators (count, sum, mean, etc.)
-  03_graph_algorithms.cozo   # Fixed rules: PageRank, BFS, Dijkstra, etc.
-  04_recursive.cozo          # Recursive rules (transitive closure, paths)
-  05_stored_relations.cozo   # :create, :put, :rm, :replace, :yield
-  06_functions.cozo          # Built-in functions (math, string, list, etc.)
-  07_system_ops.cozo         # System operations (::relations, ::columns, etc.)
-  08_complex_queries.cozo    # Real-world complex queries
-
-screenshots/                 # 40+ screenshots of TUI in action
+```text
+lang-cozoscript/      CodeMirror language package (Lezer grammar, highlighting, autocomplete)
+cozo-webui/           Vite app embedding the editor and CozoDB WASM
+cozo_examples/        Example CozoScript queries used in tests and the UI
+tree-sitter-cozoscript/  Older tree-sitter grammar reference
+cozo_tui/             Older Python TUI reference
 ```
 
-## Grammar Coverage
-
-The tree-sitter grammar covers the full CozoScript language:
-
-| Construct | Syntax | Example |
-|-----------|--------|---------|
-| Inline rule | `:=` | `?[a] := *rel[a]` |
-| Constant rule | `<-` | `?[a] <- [[1], [2]]` |
-| Fixed rule | `<~` | `?[] <~ PageRank(*edge[])` |
-| Stored relation (bracket) | `*rel[...]` | `*person[name, age]` |
-| Stored relation (brace) | `*rel{...}` | `*person{name, age: a}` |
-| Aggregation | `agg(var)` | `count(emp)`, `sum(salary)` |
-| Query options | `:option` | `:limit 10`, `:sort -score` |
-| Stored ops | `:op` | `:create`, `:put`, `:rm` |
-| System ops | `::op` | `::relations`, `::columns rel` |
-| Negation | `not` | `not *banned[user]` |
-| Disjunction | `or` | `a = 1 or a = 2` |
-| Recursion | self-reference | `path[a,b] := path[a,c], *edge[c,b]` |
-
-## TUI Features
-
-- **Tree-sitter syntax highlighting**: keywords, operators, strings, numbers, comments all colored
-- **Context-aware autocomplete**: completions change based on cursor position
-  - After `::` — system operations (::relations, ::columns, ::running, etc.)
-  - After `:` — query options (:limit, :sort, :put, :create, :rm, etc.)
-  - After `<~` — graph algorithms (PageRank, BFS, Dijkstra, etc.)
-  - In rule head `[...]` — aggregation operators (count, sum, mean, etc.)
-  - In rule body — built-in functions (abs, concat, str_includes, etc.)
-- **Examples browser**: 15 built-in examples (Ctrl+E to open, up/down to navigate, Ctrl+L to load)
-- **Parse feedback**: Ctrl+R shows parse tree analysis and detects syntax errors
-- **History**: command history persisted across sessions
-
-## Running the TUI
+## Quick Start
 
 ```bash
-# Install dependencies
-sudo pip3 install prompt_toolkit pygments
-
-# Compile the grammar (requires gcc)
-cd tree-sitter-cozoscript
-gcc -shared -fPIC -o cozoscript.so src/parser.c -I src/
-
-# Launch the TUI
-python3 cozo_tui/cozo_tui.py
+make install
+make dev
 ```
 
-## Key Bindings
+That will:
 
-| Key | Action |
-|-----|--------|
-| Tab | Trigger autocomplete |
-| Up/Down | Navigate completion list |
-| Enter | Accept completion |
-| Ctrl+R | Run/parse query |
-| Ctrl+E | Open examples panel |
-| Ctrl+L | Load selected example |
-| Ctrl+Q / Ctrl+C | Quit |
+- install dependencies in both Node packages
+- rebuild `lang-cozoscript`
+- clear the Vite dependency cache
+- start the web UI dev server
 
-## Grammar Test Results
+Open the URL printed by Vite, usually `http://localhost:5173`.
 
-All 8 example files parse without errors using the compiled tree-sitter parser.
+## Make Targets
+
+```bash
+make help
+make install
+make build
+make test
+make dev
+make preview
+make clean
+```
+
+What they do:
+
+- `make install`: run `npm install` in `lang-cozoscript` and `cozo-webui`
+- `make build`: build the language package, clear the Vite cache, then build the web UI
+- `make test`: run the parser test suite in `lang-cozoscript`
+- `make dev`: rebuild the language package, clear the Vite cache, start Vite
+- `make preview`: build everything and run `vite preview`
+- `make clean`: remove generated `dist/` directories and the web UI Vite cache
+
+## Manual Workflow
+
+If you prefer running commands package-by-package:
+
+```bash
+cd lang-cozoscript
+npm install
+npm run build
+
+cd ../cozo-webui
+npm install
+rm -rf node_modules/.vite
+npm run dev
+```
+
+## Critical Vite Cache Gotcha
+
+`cozo-webui` depends on `lang-cozoscript` via `file:../lang-cozoscript`, and Vite aggressively caches pre-bundled dependencies. After any change to the language package, you must do both of these before trusting the browser:
+
+1. rebuild `lang-cozoscript`
+2. clear `cozo-webui/node_modules/.vite`
+
+The top-level `make dev` and `make build` targets handle that automatically.
+
+## Testing
+
+The main parser test suite lives in `lang-cozoscript/test/`.
+
+```bash
+make test
+```
+
+Useful direct commands:
+
+```bash
+cd lang-cozoscript
+node test/test-parser.mjs
+node test/verify-tree.mjs
+node test/check-highlighting.mjs
+node test/inspect-node.mjs '?[count(x)] := *t[x]' --filter AggregationOp,count
+```
+
+## Current Scope
+
+The current implementation includes:
+
+- Lezer grammar covering inline rules, constant rules, fixed rules, system operations, query options, expressions, functions, and graph algorithms
+- syntax highlighting via `styleTags` and a CodeMirror `HighlightStyle`
+- context-aware autocomplete for rule heads, functions, algorithms, query options, system operations, and relation contexts
+- a web UI with editor, example sidebar, parse/debug actions, and live CozoDB WASM execution
+
+Known remaining gaps include the stored-relation `*` prefix highlighting, raw strings, query history, and resizable panels.
