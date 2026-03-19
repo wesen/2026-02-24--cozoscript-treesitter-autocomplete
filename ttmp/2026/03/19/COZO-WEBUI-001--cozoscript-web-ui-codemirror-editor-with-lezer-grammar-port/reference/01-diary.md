@@ -1,0 +1,155 @@
+---
+Title: Diary
+Ticket: COZO-WEBUI-001
+Status: active
+Topics:
+    - webui
+    - codemirror
+    - lezer
+    - tree-sitter
+    - cozoscript
+    - syntax-highlighting
+    - autocomplete
+DocType: reference
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "Step-by-step implementation diary for the CozoScript Web UI project"
+LastUpdated: 2026-03-19T14:11:47.091840707-04:00
+WhatFor: "Track implementation progress, decisions, failures, and learnings"
+WhenToUse: "When continuing work on COZO-WEBUI-001 or reviewing what was done"
+---
+
+# Diary
+
+## Goal
+
+Capture the full implementation journey of porting the CozoScript tree-sitter grammar to Lezer and building a CodeMirror 6-based web editor with syntax highlighting and context-aware autocomplete. Each step records what changed, what failed, what was tricky, and how to review it.
+
+## Step 1: lang-cozoscript Package (Grammar + Highlighting + Autocomplete)
+
+Ported the entire CozoScript tree-sitter grammar (630 lines of grammar.js) to a Lezer grammar (~400 lines of cozoscript.grammar), built a syntax highlighting system using CodeMirror's styleTags with a Catppuccin Mocha theme, and implemented a context-aware autocomplete provider with all completion data from the Python TUI. The grammar compiles and passes all 88 tests (8 corpus files + 20 inline tests).
+
+### Prompt Context
+
+**User prompt (verbatim):** "alright, implement it now, task by task, commit at appropriate intervals, and keep a diary as you work (see skills)."
+
+**Assistant interpretation:** Implement the full CozoScript Web UI project following the design doc, working task by task through all phases, committing code at logical milestones, and maintaining a structured diary.
+
+**Inferred user intent:** Get the complete web UI built and documented, with a traceable record of how it was done.
+
+**Commit (code):** 1c70bef — "Add lang-cozoscript: Lezer grammar, highlighting, and autocomplete"
+
+### What I did
+- Created `lang-cozoscript/` package with npm, rollup, and lezer-generator tooling
+- Wrote `src/cozoscript.grammar` — complete Lezer grammar for CozoScript
+- Wrote `src/highlight.js` — styleTags mapping node types to CodeMirror highlight tags
+- Wrote `src/theme.js` — Catppuccin Mocha theme (editor + highlight styles)
+- Wrote `src/complete.js` — context-aware autocomplete with all completion lists (11 system ops, 14 query options, 23 aggregation ops, 21 algorithms, 98+ functions, 8 column types, 10 keywords)
+- Wrote `src/index.js` — LanguageSupport bundle with indentation and folding
+- Wrote `test/test-parser.mjs` — test harness that parses all 8 example files
+
+### Why
+- The Lezer grammar is the foundation for everything else: highlighting, autocomplete, folding, and indentation all derive from the parse tree
+- Completing all three subsystems together ensures they're tested as a unit
+
+### What worked
+- The grammar compiles and parses all 88 test cases with zero errors
+- Using `Identifier` everywhere (instead of a separate `RelationName` token) and handling dots at the rule level eliminated the most pernicious tokenizer conflicts
+- `@specialize` for true keywords and `@extend` for contextual keywords (aggregations, algorithms) correctly handles the keyword/identifier ambiguity
+
+### What didn't work
+- **Attempt 1**: Defined `RelationName` as a token requiring dots (`("." ...)+`). This meant single-word relation names like `person` never matched `RelationName`, causing 72/88 test failures. **Fix**: Removed `RelationName` token entirely, used rule-level `relationName { Identifier ("." Identifier)* }`.
+- **Attempt 2**: Defined `LogicOr { "||" }` both as a non-token rule AND a token — Lezer reported "Duplicate definition". **Fix**: Removed the non-token wrappers, used literal `"||"` and `"&&"` directly in `BinaryExpression`.
+- **Attempt 3**: `Wildcard { "_" }` conflicted with `Identifier` since `_` matches `$[a-zA-Z_]`. **Fix**: Used `@specialize<Identifier, "_">` instead.
+- **Attempt 4**: `SourceFile { statement+ }` with `statement { SystemOp | QueryBlock }` created a shift/reduce conflict on bare queries (parser couldn't decide where one bare query ends and another begins). **Fix**: Restructured to `SourceFile { (SystemOp | BracedQuery)* BareQuery? }`.
+- **Attempt 5**: `listElement { ListLiteral | expression }` caused reduce/reduce since `ListLiteral` is also reachable through `expression → PrimaryExpression → ListLiteral`. **Fix**: Simplified to just `expression`.
+- Escape sequence character class `$["\\'\\\\bfnrt/]` had overlapping ranges. **Fix**: Simplified to `$["'\\bfnrt/]`.
+
+### What I learned
+- Lezer is much pickier about ambiguities than tree-sitter. Tree-sitter's `conflicts` array has no direct Lezer equivalent — you must restructure the grammar.
+- Token-level `@precedence` in `@tokens {}` is critical for multi-char operators (`:=` vs `:`, `<=` vs `<`, `::` vs `:`, etc.)
+- `@specialize` replaces a token; `@extend` adds an alternative. Use `@specialize` for `true`/`false`/`null`/`_` and `@extend` for contextual keywords like aggregation names.
+
+### What was tricky to build
+- **The bare query ambiguity**: In CozoScript, bare queries (without braces) are sequences of rules followed by options. When multiple queries appear in a file, the parser can't determine where one ends and another begins. Tree-sitter solves this with an explicit conflict declaration; Lezer has no such mechanism. The workaround of `(SystemOp | BracedQuery)* BareQuery?` is correct for typical CozoScript usage (braced queries for multi-block scripts, one trailing bare query allowed).
+- **Operator precedence translation**: Tree-sitter uses deeply nested rules (`_or_expr → or_expr | _and_expr → and_expr | _cmp_expr → ...`). Lezer uses `@precedence` declarations with `!name` markers in productions. The mental model shift is significant.
+- **Token overlap between `*` (stored relation marker) and `*` (multiplication)**: Solved by not defining `Star` as a named token; using the literal `"*"` in both contexts and letting the parser distinguish by position.
+
+### What warrants a second pair of eyes
+- The `@precedence` block in `@tokens` — ordering mistakes there cause subtle tokenization bugs
+- The `BareQuery?` trailing-query restriction — may need revisiting if multi-bare-query files are needed
+- Raw string support (`_+"..."_+`) was deferred — will need an external tokenizer
+
+### What should be done in the future
+- Add external tokenizer for raw strings
+- Add more comprehensive edge-case tests (deeply nested expressions, Unicode identifiers)
+
+### Code review instructions
+- Start at `lang-cozoscript/src/cozoscript.grammar` — this is the core deliverable
+- Compare structure against `tree-sitter-cozoscript/grammar.js` for completeness
+- Run `cd lang-cozoscript && node test/test-parser.mjs` to verify all 88 tests pass
+- Review `src/highlight.js` for styleTags coverage, `src/complete.js` for context detection logic
+- Run `npm run build` to verify the full build pipeline
+
+### Technical details
+- Grammar: ~400 lines in `cozoscript.grammar`
+- Compiled parser: `parser.js` + `parser.terms.js` (auto-generated by lezer-generator)
+- Highlight: 30+ styleTags mappings covering all node types
+- Autocomplete: 7 context types (system_op, query_option, algorithm, rule_head, function_arg, relation_spec, general)
+- Theme: Catppuccin Mocha with 40+ CSS rules
+
+## Step 2: cozo-webui Web Application
+
+Built the complete web UI shell as a Vite-based SPA. The editor wraps CodeMirror 6 with the lang-cozoscript extension, providing a three-panel layout (editor, output, example sidebar) styled with Catppuccin Mocha. The production build is ~220KB gzipped.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 1)
+
+**Assistant interpretation:** Continue implementing Phase 4 of the design doc — the web application shell.
+
+**Inferred user intent:** A working, visually polished web editor that ties together the grammar, highlighting, and autocomplete from Step 1.
+
+**Commit (code):** 30b705c — "Add cozo-webui: CodeMirror 6 web editor for CozoScript"
+
+### What I did
+- Created `cozo-webui/` with Vite tooling and local dependency on `lang-cozoscript`
+- Wrote `src/main.js` — vanilla JS application (no framework) with CodeMirror setup, parse feedback, example browser
+- Wrote `src/style.css` — full Catppuccin Mocha theme with CSS variables for toolbar, editor, output, sidebar, status bar
+- Wrote `src/examples.js` — 15 CozoScript examples ported from the Python TUI
+- Verified production build succeeds (~220KB gzipped)
+
+### Why
+- Vanilla JS keeps the dependency count minimal and makes the editor easy to embed anywhere
+- Matching the Python TUI's example set ensures feature parity
+
+### What worked
+- The local `file:../lang-cozoscript` dependency resolved cleanly during `npm install`
+- Vite's module bundling handled the CodeMirror + Lezer dependency tree without issues
+- The parse feedback panel uses the Lezer parse tree from the live editor state (no separate parse step needed)
+
+### What didn't work
+- N/A — this phase was straightforward since all the hard work was in the grammar
+
+### What I learned
+- CodeMirror 6's `editorView.state.tree` gives access to the current parse tree without needing to re-parse — Lezer maintains it incrementally as part of the editor state
+
+### What was tricky to build
+- Nothing major. The CSS layout for the three-panel design with proper overflow handling required careful use of `flex` + `min-height: 0`.
+
+### What warrants a second pair of eyes
+- The output panel's parse feedback is basic (just node type detection). Could be enriched with more semantic analysis.
+
+### What should be done in the future
+- Add CozoDB WASM integration for actual query execution (Phase 5)
+- Add query result table rendering
+- Add split-pane resizing
+
+### Code review instructions
+- Start at `cozo-webui/src/main.js` — the entire application in one file
+- Run `cd cozo-webui && npm install && npx vite` to start the dev server
+- Verify: editor loads with syntax highlighting, Tab triggers autocomplete, Ctrl+Enter parses, examples load
+- Review `src/style.css` for theme consistency with the Python TUI
+
