@@ -20,3 +20,12 @@ Step 1: Completed lang-cozoscript package with Lezer grammar (88/88 tests pass),
 - /home/manuel/code/wesen/2026-02-24--cozoscript-treesitter-autocomplete/lang-cozoscript/src/cozoscript.grammar — Lezer grammar ported from tree-sitter
 - /home/manuel/code/wesen/2026-02-24--cozoscript-treesitter-autocomplete/lang-cozoscript/src/index.js — Language support bundle entry point
 
+
+## 2026-03-19
+
+Step 3: Integrated CozoDB WASM for live query execution with table output (commit e00af66). All 20 tasks complete.
+
+### Related Files
+
+- /home/manuel/code/wesen/2026-02-24--cozoscript-treesitter-autocomplete/cozo-webui/src/main.js — Added CozoDB WASM init and query execution
+

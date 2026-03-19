@@ -10,7 +10,7 @@
 - [x] Phase 1: Port rule definitions (inline, fixed, constant)
 - [x] Phase 1: Port expression system with operator precedence
 - [x] Phase 1: Port query options (all 13 types)
-- [ ] Phase 1: Test grammar against all 8 example files
+- [x] Phase 1: Test grammar against all 8 example files
 - [x] Phase 1: Implement external tokenizer for raw strings
 - [x] Phase 2: Define styleTags mapping for syntax highlighting
 - [x] Phase 2: Create Catppuccin Mocha theme for CodeMirror
@@ -21,5 +21,5 @@
 - [x] Phase 3: Add dynamic user-defined relation tracking
 - [x] Phase 4: Create Vite+React web application shell
 - [x] Phase 4: Build CodeMirror editor component
-- [ ] Phase 4: Build output panel and example browser
-- [ ] Phase 5: Integrate CozoDB WASM for client-side execution
+- [x] Phase 4: Build output panel and example browser
+- [x] Phase 5: Integrate CozoDB WASM for client-side execution

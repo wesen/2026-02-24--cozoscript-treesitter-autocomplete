@@ -153,3 +153,61 @@ Built the complete web UI shell as a Vite-based SPA. The editor wraps CodeMirror
 - Verify: editor loads with syntax highlighting, Tab triggers autocomplete, Ctrl+Enter parses, examples load
 - Review `src/style.css` for theme consistency with the Python TUI
 
+## Step 3: CozoDB WASM Integration
+
+Integrated the CozoDB WASM package (`cozo-lib-wasm@0.7.6`) into the web editor, enabling live query execution against a real in-browser CozoDB database. Added formatted table output for query results, a "Run" vs "Parse Only" dual-mode execution, timing display, and a DB status indicator.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 1)
+
+**Assistant interpretation:** Complete Phase 5 — integrate CozoDB WASM for actual query execution.
+
+**Inferred user intent:** The editor should be able to execute real CozoScript queries, not just parse them.
+
+**Commit (code):** e00af66 — "Add CozoDB WASM integration for live query execution"
+
+### What I did
+- Added `cozo-lib-wasm` dependency to `cozo-webui/package.json`
+- Updated `src/main.js` with async WASM initialization, `runQuery()` function, table formatter
+- Added DB status indicator in toolbar (Loading -> DB Ready / DB Error)
+- Split execution into "Run" (Ctrl+Enter, executes via CozoDB) and "Parse Only" (syntax check only)
+- Configured Vite to exclude `cozo-lib-wasm` from dependency optimization
+
+### Why
+- Live query execution makes the editor actually useful, not just a syntax checker
+- The WASM approach keeps everything client-side with no backend needed
+
+### What worked
+- `cozo-lib-wasm` API is simple: `init()`, `CozoDb.new()`, `db.run(script, params, immutable)`
+- The WASM loads and initializes in the browser on first page load
+- Query results come back as JSON with `{ok: true, headers: [...], rows: [...]}`
+- Production build succeeds: ~220KB JS gzipped + ~4.2MB WASM gzipped
+
+### What didn't work
+- N/A — the WASM integration was straightforward
+
+### What I learned
+- CozoDB WASM is ~12MB uncompressed / ~4.2MB gzipped — significant but acceptable for a development tool
+- The `run()` method returns a JSON string (not an object), needs `JSON.parse()`
+- The third parameter to `run()` is `immutable` — set to `false` for mutations (:create, :put, :rm)
+
+### What was tricky to build
+- Vite's dependency pre-bundling tries to process WASM files, causing issues. Adding `optimizeDeps.exclude: ["cozo-lib-wasm"]` fixes this.
+
+### What warrants a second pair of eyes
+- Error handling for WASM init failure — the app degrades to parse-only mode but the UX could be better
+- Table formatting for very wide or deeply nested JSON values — currently truncated at 40 chars
+
+### What should be done in the future
+- Add query history (localStorage-based)
+- Add split-pane resizing
+- Add stored relation browser (using `::relations` and `::columns`)
+- Consider lazy-loading the WASM bundle to reduce initial page load
+
+### Code review instructions
+- Focus on `runQuery()` in `cozo-webui/src/main.js` — the CozoDB execution path
+- Run `cd cozo-webui && npm install && npx vite` to test locally
+- Try running: `?[] <- [["Hello", "World"]]` and verify table output appears
+- Try creating a relation and querying it across multiple executions
+
