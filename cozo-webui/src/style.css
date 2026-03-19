@@ -234,6 +234,16 @@ body {
   color: var(--ctp-mauve);
 }
 
+.output-body .tree-pos {
+  color: var(--ctp-overlay0);
+  font-size: 0.85em;
+}
+
+.output-body .tree-text {
+  color: var(--ctp-overlay2);
+  font-size: 0.85em;
+}
+
 /* ── Example Panel ────────────────────────────────── */
 .example-panel {
   width: 300px;

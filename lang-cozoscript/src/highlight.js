@@ -30,11 +30,11 @@ export const cozoHighlighting = styleTags({
   EntryMarker: t.special(t.variableName),
   AggregationOp: t.standard(t.function(t.variableName)),
   AlgorithmName: t.standard(t.className),
-  FunctionName: t.function(t.variableName),
+  "FunctionName/Identifier": t.function(t.variableName),
   Wildcard: t.special(t.variableName),
 
   // System operations
-  coloncolon: t.special(t.keyword),
+  ColonColon: t.special(t.keyword),
   "SysRelations/...": t.special(t.keyword),
   "SysColumns/...": t.special(t.keyword),
   "SysRemove/...": t.special(t.keyword),
@@ -48,8 +48,10 @@ export const cozoHighlighting = styleTags({
   "SysAccessLevel/...": t.special(t.keyword),
 
   // Query options
-  "qlimit qoffset qtimeout qsleep qsort qorder qassert": t.keyword,
-  "qcreate qput qrm qensure qensure_not qreplace qyield": t.keyword,
+  "QueryOptionLimit QueryOptionOffset QueryOptionTimeout QueryOptionSleep": t.keyword,
+  "QueryOptionSort QueryOptionOrder QueryOptionAssert": t.keyword,
+  "QueryOptionCreate QueryOptionPut QueryOptionRm": t.keyword,
+  "QueryOptionEnsure QueryOptionEnsureNot QueryOptionReplace QueryOptionYield": t.keyword,
 
   // Types
   "Int Float String Bool Bytes Uuid List Validity": t.typeName,

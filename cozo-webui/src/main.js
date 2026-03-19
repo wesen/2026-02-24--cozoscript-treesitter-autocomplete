@@ -44,6 +44,7 @@ toolbar.innerHTML = `
   <span id="db-status" class="db-status">Loading WASM...</span>
   <button class="btn btn-primary" id="btn-run">Run <kbd>Ctrl+Enter</kbd></button>
   <button class="btn" id="btn-parse">Parse Only</button>
+  <button class="btn" id="btn-tree">Parse Tree</button>
   <button class="btn btn-active" id="btn-examples">Examples</button>
 `;
 app.appendChild(toolbar);
@@ -322,6 +323,55 @@ function runQuery() {
   setOutput(output);
 }
 
+// ── Parse Tree Debug View ────────────────────────────
+
+function showParseTree() {
+  const code = editorView.state.doc.toString();
+  if (!code.trim()) {
+    setOutput('<span class="error">No code to parse.</span>');
+    return;
+  }
+
+  const tree = editorView.state.tree;
+  let lines = [];
+
+  function walk(cursor, depth) {
+    do {
+      const from = cursor.from;
+      const to = cursor.to;
+      const name = cursor.type.name;
+      const isError = cursor.type.isError;
+      const text = code.slice(from, to);
+      const snippet = text.length > 50
+        ? text.slice(0, 47).replace(/\n/g, "\\n") + "..."
+        : text.replace(/\n/g, "\\n");
+
+      const indent = "  ".repeat(depth);
+      const nameClass = isError ? "error" : depth === 0 ? "info" : name[0] === name[0].toUpperCase() ? "success" : "";
+      const posStr = `${from}..${to}`;
+
+      lines.push(
+        `${indent}<span class="${nameClass}">${escapeHtml(name)}</span>` +
+        ` <span class="tree-pos">[${posStr}]</span>` +
+        (cursor.firstChild() ? "" : ` <span class="tree-text">${escapeHtml(snippet)}</span>`)
+      );
+
+      if (cursor.firstChild()) {
+        walk(cursor, depth + 1);
+        cursor.parent();
+      }
+    } while (cursor.nextSibling());
+  }
+
+  const cursor = tree.cursor();
+  lines.push(`<span class="info">${escapeHtml(cursor.type.name)}</span> <span class="tree-pos">[0..${code.length}]</span>`);
+  if (cursor.firstChild()) {
+    walk(cursor, 1);
+  }
+
+  setOutput(lines.join("\n"));
+}
+
 // ── Editor Setup ─────────────────────────────────────
 
 const runKeymap = keymap.of([
@@ -374,6 +424,7 @@ editorView = new EditorView({
 
 document.getElementById("btn-run").addEventListener("click", runQuery);
 document.getElementById("btn-parse").addEventListener("click", parseQuery);
+document.getElementById("btn-tree").addEventListener("click", showParseTree);
 
 document.getElementById("btn-examples").addEventListener("click", () => {
   showExamples = !showExamples;

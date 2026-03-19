@@ -22,17 +22,17 @@ SystemOp {
   SysExplain
 }
 
-SysRelations { coloncolon kw<"relations"> }
-SysColumns { coloncolon kw<"columns"> relationName }
-SysRemove { coloncolon kw<"remove"> relationNameList }
-SysRename { coloncolon kw<"rename"> RenamePair ("," RenamePair)* }
-SysShowTriggers { coloncolon kw<"show_triggers"> relationName }
-SysSetTriggers { coloncolon kw<"set_triggers"> relationName TriggerClause* }
-SysAccessLevel { coloncolon kw<"access_level"> AccessLevel relationNameList }
-SysRunning { coloncolon kw<"running"> }
-SysKill { coloncolon kw<"kill"> expression }
-SysCompact { coloncolon kw<"compact"> }
-SysExplain { coloncolon kw<"explain"> "{" BareQuery "}" }
+SysRelations { ColonColon kw<"relations"> }
+SysColumns { ColonColon kw<"columns"> relationName }
+SysRemove { ColonColon kw<"remove"> relationNameList }
+SysRename { ColonColon kw<"rename"> RenamePair ("," RenamePair)* }
+SysShowTriggers { ColonColon kw<"show_triggers"> relationName }
+SysSetTriggers { ColonColon kw<"set_triggers"> relationName TriggerClause* }
+SysAccessLevel { ColonColon kw<"access_level"> AccessLevel relationNameList }
+SysRunning { ColonColon kw<"running"> }
+SysKill { ColonColon kw<"kill"> expression }
+SysCompact { ColonColon kw<"compact"> }
+SysExplain { ColonColon kw<"explain"> "{" BareQuery "}" }
 
 RenamePair { relationName Arrow relationName }
 TriggerClause { kw<"on"> triggerEvent "{" BareQuery "}" }
@@ -177,19 +177,19 @@ QueryOption {
   OptYield
 }
 
-OptLimit { qlimit expression }
-OptOffset { qoffset expression }
-OptTimeout { qtimeout expression }
-OptSleep { qsleep expression }
-OptSort { (qsort | qorder) sortArgList }
-OptAssert { qassert (kw<"none"> | kw<"some">) }
-OptCreate { qcreate relationName RelationSpec }
-OptPut { qput relationName RelationSpec }
-OptRm { qrm relationName RelationSpec }
-OptEnsure { qensure relationName RelationSpec }
-OptEnsureNot { qensure_not relationName RelationSpec }
-OptReplace { qreplace relationName RelationSpec }
-OptYield { qyield Identifier }
+OptLimit { QueryOptionLimit expression }
+OptOffset { QueryOptionOffset expression }
+OptTimeout { QueryOptionTimeout expression }
+OptSleep { QueryOptionSleep expression }
+OptSort { (QueryOptionSort | QueryOptionOrder) sortArgList }
+OptAssert { QueryOptionAssert (kw<"none"> | kw<"some">) }
+OptCreate { QueryOptionCreate relationName RelationSpec }
+OptPut { QueryOptionPut relationName RelationSpec }
+OptRm { QueryOptionRm relationName RelationSpec }
+OptEnsure { QueryOptionEnsure relationName RelationSpec }
+OptEnsureNot { QueryOptionEnsureNot relationName RelationSpec }
+OptReplace { QueryOptionReplace relationName RelationSpec }
+OptYield { QueryOptionYield Identifier }
 
 sortArgList { SortArg ("," SortArg)* }
 
@@ -350,41 +350,41 @@ ckw<term> { @extend[@name={term}]<Identifier, term> }
   ConstArrow { "<-" }
   FatArrow { "=>" }
   Arrow { "->" }
-  coloncolon { "::" }
+  ColonColon { "::" }
   Concat { "++" }
 
   "||" "&&"
   "==" "!="
   ">=" "<="
 
-  // Query option tokens
-  qlimit { ":limit" }
-  qoffset { ":offset" }
-  qtimeout { ":timeout" }
-  qsleep { ":sleep" }
-  qsort { ":sort" }
-  qorder { ":order" }
-  qassert { ":assert" }
-  qcreate { ":create" }
-  qput { ":put" }
-  qrm { ":rm" }
-  qensure_not { ":ensure_not" }
-  qensure { ":ensure" }
-  qreplace { ":replace" }
-  qyield { ":yield" }
+  // Query option tokens (Capitalized so they appear as named nodes in the tree)
+  QueryOptionLimit { ":limit" }
+  QueryOptionOffset { ":offset" }
+  QueryOptionTimeout { ":timeout" }
+  QueryOptionSleep { ":sleep" }
+  QueryOptionSort { ":sort" }
+  QueryOptionOrder { ":order" }
+  QueryOptionAssert { ":assert" }
+  QueryOptionCreate { ":create" }
+  QueryOptionPut { ":put" }
+  QueryOptionRm { ":rm" }
+  QueryOptionEnsureNot { ":ensure_not" }
+  QueryOptionEnsure { ":ensure" }
+  QueryOptionReplace { ":replace" }
+  QueryOptionYield { ":yield" }
 
   @precedence {
     Float, Integer,
-    coloncolon, Assign,
+    ColonColon, Assign,
     FixedArrow, ConstArrow, "<=",
     ">=", "==", "!=",
     "||", "&&", Concat,
     Arrow, FatArrow,
-    qensure_not, qensure,
-    qlimit, qoffset, qtimeout, qsleep,
-    qsort, qorder, qassert,
-    qcreate, qput, qrm,
-    qreplace, qyield,
+    QueryOptionEnsureNot, QueryOptionEnsure,
+    QueryOptionLimit, QueryOptionOffset, QueryOptionTimeout, QueryOptionSleep,
+    QueryOptionSort, QueryOptionOrder, QueryOptionAssert,
+    QueryOptionCreate, QueryOptionPut, QueryOptionRm,
+    QueryOptionReplace, QueryOptionYield,
     ">" "<" "+" "-" "/" "%" "^" "~" "!" "*",
     EscapeSequence, doubleStringContent, singleStringContent,
     Comment, space,
