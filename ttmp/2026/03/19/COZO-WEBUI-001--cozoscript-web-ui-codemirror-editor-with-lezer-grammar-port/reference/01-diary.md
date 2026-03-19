@@ -211,3 +211,54 @@ Integrated the CozoDB WASM package (`cozo-lib-wasm@0.7.6`) into the web editor, 
 - Try running: `?[] <- [["Hello", "World"]]` and verify table output appears
 - Try creating a relation and querying it across multiple executions
 
+## Step 4: Fix Highlighting for Query Options and Function Names + Parse Tree View
+
+User reported that `:sort`, `:limit` and similar query option tokens were not getting the purple keyword color, and function names like `is_list`, `length`, `first` were not colored. Root cause: lowercase token names in Lezer (`qlimit`, `qsort`, `coloncolon`) are "anonymous" — they don't emit named nodes in the tree, so `styleTags` entries referencing them match nothing. Similarly, `FunctionName` contains a child `Identifier` which has its own `t.variableName` style, overriding the parent's `t.function(t.variableName)`. Added a parse tree debug view to the web UI for future debugging.
+
+### Prompt Context
+
+**User prompt (verbatim):** "we should color those kind of atomic tokens too, they don't get the purple: also, function names should be colored. Maybe we can have a view of the parsed lezer expression in the webui, for debugging?"
+
+**Assistant interpretation:** Fix two highlighting bugs (query option tokens and function names not colored) and add a parse tree debug panel.
+
+**Inferred user intent:** The editor should look correct visually, and there should be a way to inspect the parse tree for future debugging.
+
+**Commit (code):** 9f3f1be — "Fix highlighting for query options and function names, add parse tree view"
+
+### What I did
+- Renamed all query option tokens from lowercase to capitalized (`qlimit` -> `QueryOptionLimit`, etc.) so they appear as named nodes
+- Renamed `coloncolon` -> `ColonColon` for the same reason
+- Changed `FunctionName: t.function(...)` to `"FunctionName/Identifier": t.function(...)` which targets the Identifier leaf *inside* FunctionName
+- Updated `styleTags` entries to reference the new capitalized names
+- Added `showParseTree()` function and "Parse Tree" button to web UI
+- Added `debug-tree.mjs` test script for command-line parse tree inspection
+
+### Why
+- Lezer's convention: lowercase names = anonymous (not visible in tree), uppercase = named. This is a critical detail that the design doc's grammar skeleton got wrong.
+
+### What worked
+- Using `debug-tree.mjs` to inspect the actual tree structure made the bugs immediately obvious
+- The `/` path selector in styleTags (`"FunctionName/Identifier"`) cleanly solves the leaf-node override issue
+
+### What didn't work
+- N/A
+
+### What I learned
+- **Critical Lezer rule**: In `@tokens`, lowercase names (`qlimit`) produce anonymous nodes that don't appear in the tree and can't be targeted by `styleTags`. Uppercase names (`QueryOptionLimit`) produce named, visible nodes. This applies to all token and rule names.
+- **styleTags path selectors**: `"Parent/Child"` targets a specific child type only when it appears inside a specific parent. Essential when a leaf type (like `Identifier`) has a generic style but needs a different one in specific contexts.
+
+### What was tricky to build
+- The path selector syntax is not obvious from the CodeMirror docs. `"FunctionName/Identifier"` means "an Identifier that is a direct child of FunctionName", which is exactly what we need. Without this, the leaf `Identifier` always wins with its `t.variableName` style.
+
+### What warrants a second pair of eyes
+- N/A — straightforward fix
+
+### What should be done in the future
+- N/A
+
+### Code review instructions
+- Check `:sort`, `:limit`, `:create` etc. now appear in purple/mauve
+- Check `is_list(...)`, `length(...)`, `first(...)` etc. now appear in cyan
+- Click "Parse Tree" button to verify tree structure is displayed correctly
+- Run `cd lang-cozoscript && node test/test-parser.mjs` — still 88/88
+
