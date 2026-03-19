@@ -28,6 +28,9 @@ export const cozoHighlighting = styleTags({
 
   // Rule structure
   EntryMarker: t.special(t.variableName),
+  "RuleHead/Identifier": t.definition(t.variableName),
+  "RuleApplication/Identifier": t.variableName,
+  "StoredRelationApplication/Identifier": t.special(t.variableName),
   AggregationOp: t.standard(t.function(t.variableName)),
   AlgorithmName: t.standard(t.className),
   "FunctionName/Identifier": t.function(t.variableName),
