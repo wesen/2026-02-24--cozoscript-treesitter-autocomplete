@@ -22,6 +22,7 @@ import {
 } from "@codemirror/language";
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { cozoscript } from "lang-cozoscript";
+import init, { CozoDb } from "cozo-lib-wasm";
 import { EXAMPLES } from "./examples.js";
 import "./style.css";
 
@@ -29,6 +30,8 @@ import "./style.css";
 let selectedExample = 0;
 let showExamples = true;
 let editorView = null;
+let db = null;
+let dbReady = false;
 
 // ── Build DOM ────────────────────────────────────────
 const app = document.getElementById("app");
@@ -38,7 +41,9 @@ const toolbar = document.createElement("div");
 toolbar.className = "toolbar";
 toolbar.innerHTML = `
   <div class="toolbar-title">CozoScript Editor <span>CodeMirror 6 + Lezer</span></div>
-  <button class="btn btn-primary" id="btn-run">Parse <kbd>Ctrl+Enter</kbd></button>
+  <span id="db-status" class="db-status">Loading WASM...</span>
+  <button class="btn btn-primary" id="btn-run">Run <kbd>Ctrl+Enter</kbd></button>
+  <button class="btn" id="btn-parse">Parse Only</button>
   <button class="btn btn-active" id="btn-examples">Examples</button>
 `;
 app.appendChild(toolbar);
@@ -53,7 +58,7 @@ editorPanel.className = "editor-panel";
 
 const editorHeader = document.createElement("div");
 editorHeader.className = "editor-header";
-editorHeader.innerHTML = `<strong>Editor</strong> <span>Tab: autocomplete &middot; Ctrl+Enter: parse &middot; Ctrl+/: comment</span>`;
+editorHeader.innerHTML = `<strong>Editor</strong> <span>Tab: autocomplete &middot; Ctrl+Enter: run query &middot; Ctrl+/: comment</span>`;
 
 const editorContainer = document.createElement("div");
 editorContainer.className = "editor-container";
@@ -73,7 +78,8 @@ const outputBody = document.createElement("div");
 outputBody.className = "output-body";
 outputBody.innerHTML = `<span class="info">Welcome to the CozoScript Editor!</span>
 
-Type a CozoScript query above, then press <kbd>Ctrl+Enter</kbd> to parse.
+Initializing CozoDB WASM database...
+Type a CozoScript query above, then press <kbd>Ctrl+Enter</kbd> to run.
 Press <kbd>Tab</kbd> for context-aware autocomplete.
 Browse examples in the sidebar to get started.`;
 
@@ -134,11 +140,39 @@ statusBar.innerHTML = `
 `;
 app.appendChild(statusBar);
 
-// ── Parse Query ──────────────────────────────────────
+// ── CozoDB WASM Initialization ───────────────────────
+
+async function initCozoDB() {
+  const statusEl = document.getElementById("db-status");
+  try {
+    await init();
+    db = CozoDb.new();
+    dbReady = true;
+    statusEl.textContent = "DB Ready";
+    statusEl.classList.add("db-ready");
+    setOutput(`<span class="success">CozoDB WASM initialized successfully!</span>
+
+Type a CozoScript query above, then press <kbd>Ctrl+Enter</kbd> to run.
+Press <kbd>Tab</kbd> for context-aware autocomplete.
+Browse examples in the sidebar to get started.`);
+  } catch (e) {
+    statusEl.textContent = "DB Error";
+    statusEl.classList.add("db-error");
+    setOutput(`<span class="error">Failed to initialize CozoDB WASM: ${e.message}</span>\n\nYou can still use "Parse Only" to check syntax.`);
+  }
+}
+
+// ── Output ───────────────────────────────────────────
 
 function setOutput(html) {
   outputBody.innerHTML = html;
 }
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// ── Parse Query (syntax check only) ──────────────────
 
 function parseQuery() {
   const code = editorView.state.doc.toString();
@@ -147,7 +181,6 @@ function parseQuery() {
     return;
   }
 
-  // Use the Lezer parser from the language extension
   const tree = editorView.state.tree;
 
   let errors = [];
@@ -179,7 +212,6 @@ function parseQuery() {
   }
 
   let output = `<span class="success">Query parsed successfully!</span>\n\n`;
-  output += `Parse tree root: ${tree.topNode.type.name}\n`;
 
   let nodeCount = 0;
   cursor = tree.cursor();
@@ -188,28 +220,104 @@ function parseQuery() {
 
   output += `<span class="info">Detected constructs:</span>\n`;
 
-  if (nodeTypes.has("InlineRule"))
-    output += `<span class="bullet">  * </span>Inline rules (:=)\n`;
-  if (nodeTypes.has("FixedRule"))
-    output += `<span class="bullet">  * </span>Fixed rules (<~)\n`;
-  if (nodeTypes.has("ConstRule"))
-    output += `<span class="bullet">  * </span>Constant rules (<-)\n`;
-  if (nodeTypes.has("AggregationExpr"))
-    output += `<span class="bullet">  * </span>Aggregations\n`;
-  if (nodeTypes.has("StoredRelationApplication"))
-    output += `<span class="bullet">  * </span>Stored relation access (*rel)\n`;
-  if (nodeTypes.has("FunctionCall"))
-    output += `<span class="bullet">  * </span>Function calls\n`;
+  const constructs = [
+    ["InlineRule", "Inline rules (:=)"],
+    ["FixedRule", "Fixed rules (<~)"],
+    ["ConstRule", "Constant rules (<-)"],
+    ["AggregationExpr", "Aggregations"],
+    ["StoredRelationApplication", "Stored relation access (*rel)"],
+    ["FunctionCall", "Function calls"],
+    ["BracedQuery", "Braced query blocks"],
+    ["NegatedClause", "Negation"],
+  ];
+
+  for (const [type, label] of constructs) {
+    if (nodeTypes.has(type))
+      output += `<span class="bullet">  * </span>${label}\n`;
+  }
   if ([...nodeTypes].some((t) => t.startsWith("Sys")))
     output += `<span class="bullet">  * </span>System operations (::)\n`;
   if ([...nodeTypes].some((t) => t.startsWith("Opt")))
     output += `<span class="bullet">  * </span>Query options\n`;
-  if (nodeTypes.has("BracedQuery"))
-    output += `<span class="bullet">  * </span>Braced query blocks\n`;
-  if (nodeTypes.has("NegatedClause"))
-    output += `<span class="bullet">  * </span>Negation\n`;
-  if (nodeTypes.has("Disjunction") && nodeTypes.has("or"))
-    output += `<span class="bullet">  * </span>Disjunction (or)\n`;
+
+  setOutput(output);
+}
+
+// ── Run Query (execute via CozoDB WASM) ──────────────
+
+function formatResultTable(headers, rows) {
+  if (rows.length === 0) {
+    return `<span class="info">(no rows returned)</span>`;
+  }
+
+  // Calculate column widths
+  const widths = headers.map((h, i) => {
+    const maxDataWidth = rows.reduce((max, row) => {
+      const val = String(row[i] ?? "null");
+      return Math.max(max, val.length);
+    }, 0);
+    return Math.max(h.length, Math.min(maxDataWidth, 40));
+  });
+
+  // Header
+  let table = `<span class="info">${headers.map((h, i) => h.padEnd(widths[i])).join(" | ")}</span>\n`;
+  table += `<span class="info">${widths.map((w) => "-".repeat(w)).join("-+-")}</span>\n`;
+
+  // Rows
+  for (const row of rows) {
+    const cells = row.map((val, i) => {
+      let s = val === null ? "null" : typeof val === "object" ? JSON.stringify(val) : String(val);
+      if (s.length > 40) s = s.slice(0, 37) + "...";
+      return s.padEnd(widths[i]);
+    });
+    table += cells.join(" | ") + "\n";
+  }
+
+  table += `\n<span class="info">(${rows.length} row${rows.length === 1 ? "" : "s"})</span>`;
+  return table;
+}
+
+function runQuery() {
+  const code = editorView.state.doc.toString();
+  if (!code.trim()) {
+    setOutput('<span class="error">No query to run.</span>');
+    return;
+  }
+
+  if (!dbReady) {
+    setOutput('<span class="error">CozoDB WASM not initialized. Use "Parse Only" instead.</span>');
+    return;
+  }
+
+  const start = performance.now();
+  let resultStr;
+  try {
+    resultStr = db.run(code, "{}", false);
+  } catch (e) {
+    setOutput(`<span class="error">Runtime error: ${escapeHtml(String(e))}</span>`);
+    return;
+  }
+  const elapsed = (performance.now() - start).toFixed(1);
+
+  let result;
+  try {
+    result = JSON.parse(resultStr);
+  } catch {
+    setOutput(`<span class="error">Failed to parse result: ${escapeHtml(resultStr)}</span>`);
+    return;
+  }
+
+  if (result.ok === false) {
+    let msg = result.display || result.message || JSON.stringify(result);
+    setOutput(`<span class="error">Query error:</span>\n\n${escapeHtml(msg)}`);
+    return;
+  }
+
+  const headers = result.headers || [];
+  const rows = result.rows || [];
+
+  let output = `<span class="success">Query executed successfully</span> <span class="info">(${elapsed}ms)</span>\n\n`;
+  output += formatResultTable(headers, rows);
 
   setOutput(output);
 }
@@ -220,7 +328,7 @@ const runKeymap = keymap.of([
   {
     key: "Ctrl-Enter",
     run: () => {
-      parseQuery();
+      runQuery();
       return true;
     },
   },
@@ -264,7 +372,8 @@ editorView = new EditorView({
 
 // ── Event Handlers ───────────────────────────────────
 
-document.getElementById("btn-run").addEventListener("click", parseQuery);
+document.getElementById("btn-run").addEventListener("click", runQuery);
+document.getElementById("btn-parse").addEventListener("click", parseQuery);
 
 document.getElementById("btn-examples").addEventListener("click", () => {
   showExamples = !showExamples;
@@ -277,3 +386,6 @@ renderExamples();
 
 // Focus editor
 editorView.focus();
+
+// Initialize CozoDB WASM
+initCozoDB();

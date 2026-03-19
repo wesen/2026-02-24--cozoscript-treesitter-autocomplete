@@ -71,6 +71,26 @@ body {
   font-weight: 400;
 }
 
+.db-status {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: var(--ctp-surface0);
+  color: var(--ctp-overlay1);
+}
+
+.db-status.db-ready {
+  background: var(--ctp-green);
+  color: var(--ctp-base);
+  font-weight: 600;
+}
+
+.db-status.db-error {
+  background: var(--ctp-red);
+  color: var(--ctp-base);
+  font-weight: 600;
+}
+
 .btn {
   display: flex;
   align-items: center;
