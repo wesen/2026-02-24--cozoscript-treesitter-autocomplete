@@ -341,24 +341,28 @@ function showParseTree() {
       const to = cursor.to;
       const name = cursor.type.name;
       const isError = cursor.type.isError;
-      const text = code.slice(from, to);
-      const snippet = text.length > 50
-        ? text.slice(0, 47).replace(/\n/g, "\\n") + "..."
-        : text.replace(/\n/g, "\\n");
-
       const indent = "  ".repeat(depth);
-      const nameClass = isError ? "error" : depth === 0 ? "info" : name[0] === name[0].toUpperCase() ? "success" : "";
+      const nameClass = isError ? "error" : name[0] === name[0].toUpperCase() ? "success" : "";
       const posStr = `${from}..${to}`;
+      const hasChildren = cursor.firstChild();
 
-      lines.push(
-        `${indent}<span class="${nameClass}">${escapeHtml(name)}</span>` +
-        ` <span class="tree-pos">[${posStr}]</span>` +
-        (cursor.firstChild() ? "" : ` <span class="tree-text">${escapeHtml(snippet)}</span>`)
-      );
-
-      if (cursor.firstChild()) {
+      if (hasChildren) {
+        lines.push(
+          `${indent}<span class="${nameClass}">${escapeHtml(name)}</span>` +
+          ` <span class="tree-pos">[${posStr}]</span>`
+        );
         walk(cursor, depth + 1);
         cursor.parent();
+      } else {
+        const text = code.slice(from, to);
+        const snippet = text.length > 50
+          ? text.slice(0, 47).replace(/\n/g, "\\n") + "..."
+          : text.replace(/\n/g, "\\n");
+        lines.push(
+          `${indent}<span class="${nameClass}">${escapeHtml(name)}</span>` +
+          ` <span class="tree-pos">[${posStr}]</span>` +
+          ` <span class="tree-text">${escapeHtml(snippet)}</span>`
+        );
       }
     } while (cursor.nextSibling());
   }
